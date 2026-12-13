@@ -1,0 +1,14 @@
+{
+  "appId": "com.gymlog.app",
+  "appName": "GymLog",
+  "webDir": "www",
+  "backgroundColor": "#05070b",
+  "android": {
+    "backgroundColor": "#05070b",
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#2f7dff" }
+  }
+}

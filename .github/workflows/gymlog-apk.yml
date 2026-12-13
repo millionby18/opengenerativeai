@@ -1,0 +1,71 @@
+name: GymLog APK
+
+on:
+  push:
+    branches: ['claude/zen-hawking-nhh50w', 'main']
+    paths: ['gym-tracker/**', '.github/workflows/gymlog-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gym-tracker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas de lógica
+        run: npm test
+
+      - name: Sincronizar web con Android
+        run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: gym-tracker/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee ../../build.log
+          test ${PIPESTATUS[0]} -eq 0
+          cp app/build/outputs/apk/release/app-release.apk ../../GymLog-1.0.${{ github.run_number }}.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gymlog-v1.0.${{ github.run_number }}
+          name: GymLog 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            APK de GymLog para Android. Descarga el archivo `.apk` de abajo desde tu teléfono e instálalo.
+            Si Android lo pide, permite "Instalar apps desconocidas" para tu navegador o gestor de archivos.
+            Las versiones nuevas se instalan encima de la anterior sin perder tus datos.
+          files: GymLog-1.0.${{ github.run_number }}.apk
+
+      - name: Publicar registro si falla
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gymlog-build-failed-${{ github.run_number }}
+          name: Compilación fallida ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          target_commitish: ${{ github.sha }}
+          files: build.log

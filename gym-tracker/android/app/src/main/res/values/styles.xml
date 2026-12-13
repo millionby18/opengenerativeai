@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#05070b</item>
+        <item name="colorPrimaryDark">#05070b</item>
+        <item name="colorAccent">#2f7dff</item>
+        <item name="android:windowBackground">@color/gymlog_bg</item>
+        <item name="android:statusBarColor">@color/gymlog_bg</item>
+        <item name="android:navigationBarColor">@color/gymlog_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/gymlog_bg</item>
+        <item name="android:statusBarColor">@color/gymlog_bg</item>
+        <item name="android:navigationBarColor">@color/gymlog_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/gymlog_bg</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+
+    <color name="gymlog_bg">#05070b</color>
+</resources>

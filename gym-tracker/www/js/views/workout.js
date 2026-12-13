@@ -4,7 +4,7 @@ import { getEx, incFor } from '../library.js';
 import { suggest, history, records, e1rm, warmups, plates, fmt, workSets, round } from '../logic.js';
 import { defaultsFor } from '../parser.js';
 import { ic, esc, sheet, toast, confirmBox, tierBadge, fmtClock, fmtDur, $$ } from '../ui.js';
-import { vibrate, scheduleRestDone, cancelRestDone, ensureNotifPermission } from '../native.js';
+import { vibrate, scheduleRestDone, cancelRestDone, ensureNotifPermission, unlockAudio, beep, isNative } from '../native.js';
 import { showExercise, pickExercise } from './library.js';
 
 // ── Crear un entrenamiento nuevo a partir de un día de la rutina ──
@@ -53,7 +53,7 @@ function tick() {
     el.querySelector('#tbig').textContent = left >= 0 ? fmtClock(left) : `+${fmtClock(-left)}`;
     el.querySelector('.bar').style.width = `${Math.max(0, Math.min(100, (1 - left / timer.total) * 100))}%`;
     el.classList.toggle('done', left <= 0);
-    if (left <= 0 && !timer.fired) { timer.fired = true; vibrate('long'); }
+    if (left <= 0 && !timer.fired) { timer.fired = true; vibrate('long'); if (!isNative() && store.get().profile.timerSound) beep(); }
     if (left < -120) stopTimer();
   };
   draw();
@@ -145,6 +145,7 @@ export function renderWorkout(_p, { go, back, rerender }) {
         let nowDone = false;
         store.update((s) => { const x = s.draft.entries[ei].sets[si]; x.done = !x.done; nowDone = x.done; }, { silent: true });
         if (nowDone) {
+          unlockAudio();
           vibrate('light');
           const en = store.get().draft.entries[ei]; const ex = getEx(en.exId);
           if (!set.warm) {

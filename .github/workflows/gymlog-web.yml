@@ -1,0 +1,31 @@
+name: GymLog web (iPhone)
+
+# Publica la app web en la rama gh-pages. Para activarla una sola vez:
+# GitHub → Settings → Pages → Source: "Deploy from a branch" → gh-pages / (root).
+on:
+  push:
+    branches: ['claude/zen-hawking-nhh50w', 'main']
+    paths: ['gym-tracker/www/**', '.github/workflows/gymlog-web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publicar en gh-pages
+        shell: bash
+        run: |
+          set -ex
+          cp -r gym-tracker/www /tmp/site
+          touch /tmp/site/.nojekyll
+          cd /tmp/site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "GymLog web ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

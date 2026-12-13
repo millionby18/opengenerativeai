@@ -30,6 +30,7 @@ for (const dir of fs.readdirSync(res).filter((x) => x.startsWith('drawable'))) {
   await sharp({ create: { width, height, channels: 4, background: BG } }).composite([{ input: logo, gravity: 'center' }]).png().toFile(f + '.tmp');
   fs.renameSync(f + '.tmp', f);
 }
-// Ícono para la web
-await sharp(Buffer.from(full(512))).png().toFile(path.join(root, 'www/icon.png'));
+// Íconos para la web / iPhone (PWA)
+for (const n of [180, 192, 512]) await sharp(Buffer.from(full(n))).png().toFile(path.join(root, `www/icon-${n}.png`));
+await sharp(Buffer.from(full(512))).png().toFile(path.join(root, 'www/icon-maskable.png'));
 console.log('íconos generados');

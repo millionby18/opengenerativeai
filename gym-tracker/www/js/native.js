@@ -3,6 +3,23 @@ const Cap = () => window.Capacitor;
 const plug = (n) => (Cap() && Cap().Plugins ? Cap().Plugins[n] : null);
 export const isNative = () => !!(Cap() && Cap().isNativePlatform && Cap().isNativePlatform());
 
+// Pitido con Web Audio (iPhone no permite vibrar desde la web). Se activa con el primer toque.
+let actx = null;
+export function unlockAudio() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (_) { /* sin audio */ }
+}
+export function beep() {
+  if (!actx) return;
+  try {
+    [0, 0.25, 0.5].forEach((t) => {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.4, actx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + t + 0.18);
+      o.start(actx.currentTime + t); o.stop(actx.currentTime + t + 0.2);
+    });
+  } catch (_) { /* nada */ }
+}
+
 export async function vibrate(pattern = 'medium') {
   try {
     const H = plug('Haptics');

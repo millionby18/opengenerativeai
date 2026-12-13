@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { loadExtended } from './library.js';
 import { ic, $, $$, showRef, closeTopSheet, bindCharts, toast } from './ui.js';
-import { onBack, onResume, exitApp } from './native.js';
+import { onBack, onResume, exitApp, isNative } from './native.js';
 import { renderToday } from './views/today.js';
 import { renderRoutine } from './views/routine.js';
 import { renderWorkout } from './views/workout.js';
@@ -83,3 +83,9 @@ async function boot() {
 }
 window.addEventListener('error', (e) => console.error(e.message));
 boot();
+
+// Fuera de Android (iPhone / navegador): modo sin conexión y almacenamiento persistente
+if (!isNative()) {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}

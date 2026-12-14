@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { ic, esc, toast, confirmBox, $$ } from '../ui.js';
 import { saveFile } from '../native.js';
 import { fmt } from '../logic.js';
+import { inClaude } from '../cloud.js';
 
 export function renderSettings(_p, { go, rerender }) {
   const st = store.get(); const p = st.profile;
@@ -21,7 +22,7 @@ export function renderSettings(_p, { go, rerender }) {
         <label class="f">Peso de la barra (${p.unit})<input class="input kbd-num" type="number" inputmode="decimal" data-n="barWeight" value="${p.barWeight}"></label>
         <label class="f">Discos disponibles (separados por coma)<input class="input" data-plates value="${p.plates.map(fmt).join(', ')}"></label></div>
       <div class="card col" style="gap:10px"><div class="card-title" style="margin:0">${ic('download')}Respaldo</div>
-        <p class="small muted" style="margin:0">Tus datos viven solo en este teléfono. Exporta un respaldo y guárdalo en Google Drive o en tu correo. Para restaurarlo, impórtalo aquí. ${st.lastBackup ? `Último respaldo: ${new Date(st.lastBackup).toLocaleDateString('es')}.` : 'Aún no has hecho ningún respaldo.'}</p>
+        <p class="small muted" style="margin:0">${inClaude() ? 'Tus datos se guardan en tu espacio privado de tu cuenta de Claude y se sincronizan entre tus dispositivos. Además puedes descargar una copia.' : 'Tus datos viven solo en este teléfono. Exporta un respaldo y guárdalo en Google Drive o en tu correo. Para restaurarlo, impórtalo aquí.'} ${st.lastBackup ? `Último respaldo: ${new Date(st.lastBackup).toLocaleDateString('es')}.` : 'Aún no has hecho ningún respaldo.'}</p>
         <button class="btn primary block" data-export>${ic('download')}Exportar respaldo</button>
         <label class="btn block">${ic('upload')}Importar respaldo<input type="file" accept="application/json,.json,text/plain" data-import hidden></label></div>
       <div class="card col" style="gap:10px"><div class="card-title" style="margin:0">${ic('info')}Acerca de</div>

@@ -2,6 +2,8 @@
 import { EXERCISES, EX_BY_ID, MUSCLES, EQUIP, DEFAULT_INC } from '../data/exercises.js';
 import { get } from './store.js';
 
+const inClaude = () => !!(window.claude && typeof window.claude.use === 'function');
+
 let extended = [];
 let extById = {};
 export async function loadExtended() {
@@ -22,7 +24,7 @@ export function exName(id, fallback = 'Ejercicio') { const e = getEx(id); return
 
 export function imgFor(ex, n = 0) {
   if (!ex || !ex.img) return '';
-  if (ex.id.startsWith('x_')) return `${RAW_IMG}${ex.img}/${n}.jpg`;
+  if (ex.id.startsWith('x_')) return inClaude() ? '' : `${RAW_IMG}${ex.img}/${n}.jpg`;
   return `img/ex/${ex.img}_${n}.webp`;
 }
 

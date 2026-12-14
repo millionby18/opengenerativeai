@@ -1,7 +1,6 @@
 // Componentes de interfaz compartidos: iconos, modales, avisos, gráfica y fuentes.
 import { REFS, refUrl, refShort } from '../data/science.js';
 import { getEx, imgFor } from './library.js';
-import { openUrl } from './native.js';
 
 const P = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
@@ -78,9 +77,8 @@ export function showRef(id) {
   if (!r) return;
   const s = sheet(`<span class="tag">${esc(r.type)}</span><h3 style="margin:10px 0 6px;font-family:var(--body);font-size:16px;line-height:1.35">${esc(r.t)}</h3>
     <p class="muted small" style="margin:0 0 4px">${esc(r.a)}</p><p class="small" style="margin:0 0 14px"><b>${esc(r.j)}</b>, ${r.y}</p>
-    <button class="btn primary block" data-open>${ic('link')}Ver en PubMed</button>
+    <a class="btn primary block" href="${refUrl(id)}" target="_blank" rel="noopener">${ic('link')}Ver en PubMed</a>
     <p class="tiny muted" style="margin-top:10px">PubMed es la base de datos de literatura biomédica de la Biblioteca Nacional de Medicina de EE. UU. (NIH).</p>`);
-  s.el.querySelector('[data-open]').onclick = () => openUrl(refUrl(id));
 }
 
 export function tierBadge(t) { return t ? `<span class="tier tier-${t}" title="Nivel ${t}">${t}</span>` : ''; }

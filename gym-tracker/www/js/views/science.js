@@ -1,13 +1,12 @@
 // Ciencia: principios con nivel de evidencia y todas las fuentes.
 import { PRINCIPLES, REFS, refUrl } from '../../data/science.js';
 import { ic, esc, refChips, $$ } from '../ui.js';
-import { openUrl } from '../native.js';
 
 let view = 'principios';
 
 export function renderScience(_p, { rerender }) {
   const principles = PRINCIPLES.map((p) => `<div class="card tight"><div class="card-title">${ic(p.icon)}<span class="grow" style="color:var(--text)">${esc(p.title)}</span><span class="ev ev-${p.ev}">${p.ev}</span></div><p class="small" style="margin:0;color:var(--text-2)">${esc(p.text)}</p>${refChips(p.refs)}</div>`).join('');
-  const refs = Object.entries(REFS).sort((a, b) => b[1].y - a[1].y).map(([id, r]) => `<div class="ex-row tap" data-open="${id}" style="align-items:flex-start"><div class="grow"><div class="small" style="font-weight:600;line-height:1.35">${esc(r.t)}</div><div class="tiny muted" style="margin-top:3px">${esc(r.a)} · <i>${esc(r.j)}</i> ${r.y}</div></div><span class="tag" style="flex:none">${esc(r.type)}</span></div>`).join('');
+  const refs = Object.entries(REFS).sort((a, b) => b[1].y - a[1].y).map(([id, r]) => `<a class="ex-row tap" href="${refUrl(id)}" target="_blank" rel="noopener" style="align-items:flex-start;color:inherit"><div class="grow"><div class="small" style="font-weight:600;line-height:1.35">${esc(r.t)}</div><div class="tiny muted" style="margin-top:3px">${esc(r.a)} · <i>${esc(r.j)}</i> ${r.y}</div></div><span class="tag" style="flex:none">${esc(r.type)}</span></a>`).join('');
   const html = `<header class="topbar"><div class="grow"><h1>Ciencia</h1><div class="sub">${Object.keys(REFS).length} fuentes revisadas por pares</div></div></header>
     <main class="page">
       <div class="seg"><button data-v="principios" class="${view === 'principios' ? 'on' : ''}">Principios</button><button data-v="fuentes" class="${view === 'fuentes' ? 'on' : ''}">Fuentes</button><button data-v="criterio" class="${view === 'criterio' ? 'on' : ''}">Criterio</button></div>
@@ -36,7 +35,6 @@ export function renderScience(_p, { rerender }) {
     html,
     bind(root) {
       $$('[data-v]', root).forEach((b) => b.onclick = () => { view = b.dataset.v; rerender(); });
-      $$('[data-open]', root).forEach((b) => b.onclick = () => openUrl(refUrl(b.dataset.open)));
     },
   };
 }

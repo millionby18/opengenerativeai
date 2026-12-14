@@ -13,7 +13,7 @@ export function renderOnboarding(_p, { go, rerender }) {
      <h1 style="font-size:36px;line-height:1.05">Tu progreso,<br><span style="color:var(--blue-2)">basado en evidencia.</span></h1>
      <p class="muted">Registra tus pesos, la app te dice cuándo subir, analiza tu rutina y te explica cada recomendación con estudios científicos verificables.</p>
      <div class="col" style="gap:12px;margin-top:6px">
-       ${[['trend', 'Progresión automática', 'Te indica cuándo subir el peso según tus repeticiones y esfuerzo.'], ['list', 'Pega tu rutina', 'Escríbela como quieras; la app la ordena por días y ejercicios.'], ['flask', 'Ciencia verificable', 'Cada consejo enlaza al estudio original en PubMed.'], ['disc', 'Privado y sin conexión', 'Todo se guarda en tu teléfono. Sin cuentas ni registros.']]
+       ${[['trend', 'Progresión automática', 'Te indica cuándo subir el peso según tus repeticiones y esfuerzo.'], ['list', 'Pega tu rutina', 'Escríbela como quieras; la app la ordena por días y ejercicios.'], ['flask', 'Ciencia verificable', 'Cada consejo enlaza al estudio original en PubMed.'], ['disc', 'Privado y sin conexión', 'Sin registros ni términos: tus datos son solo tuyos.']]
          .map(([i, t, s]) => `<div class="row" style="align-items:flex-start;gap:14px"><div class="icon-btn" style="color:var(--blue-2)">${ic(i)}</div><div><div style="font-weight:700">${t}</div><div class="muted small">${s}</div></div></div>`).join('')}
      </div>`,
     `<h2>¿Cuál es tu objetivo principal?</h2><p class="muted small">Define los rangos de repeticiones que la app sugiere cuando tu rutina no los indica.</p>

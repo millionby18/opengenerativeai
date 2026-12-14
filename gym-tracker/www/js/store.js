@@ -33,6 +33,8 @@ function fresh() {
     draft: null,              // entrenamiento en curso
     dismissed: {},            // avisos descartados
     lastBackup: null,
+    deletedSessions: [],
+    savedAt: 0,
   };
 }
 
@@ -41,6 +43,7 @@ const listeners = new Set();
 
 function load() {
   try {
+    if (typeof localStorage === 'undefined') return fresh();
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
     const s = JSON.parse(raw);
@@ -48,19 +51,24 @@ function load() {
     return { ...base, ...s, profile: { ...base.profile, ...(s.profile || {}) } };
   } catch (e) {
     console.error('Error leyendo datos', e);
-    const prev = localStorage.getItem(BACKUP_KEY);
-    if (prev) try { return JSON.parse(prev); } catch (_) { /* nada */ }
+    try { const prev = localStorage.getItem(BACKUP_KEY); if (prev) return JSON.parse(prev); } catch (_) { /* nada */ }
     return fresh();
   }
 }
 
 let saveTimer = null;
+let persistHook = null;
+export const setPersistHook = (fn) => { persistHook = fn; };
 export function save(now = false) {
+  state.savedAt = Date.now();
   const write = () => {
-    const json = JSON.stringify(state);
-    const old = localStorage.getItem(KEY);
-    if (old) localStorage.setItem(BACKUP_KEY, old);
-    localStorage.setItem(KEY, json);
+    try {
+      const json = JSON.stringify(state);
+      const old = localStorage.getItem(KEY);
+      if (old) localStorage.setItem(BACKUP_KEY, old);
+      localStorage.setItem(KEY, json);
+    } catch (_) { /* almacenamiento local no disponible */ }
+    persistHook && persistHook();
   };
   clearTimeout(saveTimer);
   if (now) write(); else saveTimer = setTimeout(write, 150);
@@ -84,6 +92,13 @@ export function importJSON(text) {
   const base = fresh();
   state = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
   save(true);
+  listeners.forEach((l) => l(state));
+}
+// Reemplaza el estado (al cargar desde la nube) sin marcarlo como cambio nuevo
+export function replace(data) {
+  const base = fresh();
+  state = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* nada */ }
   listeners.forEach((l) => l(state));
 }
 export function resetAll() { state = fresh(); save(true); listeners.forEach((l) => l(state)); }

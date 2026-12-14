@@ -64,6 +64,10 @@ export async function cancelRestDone() {
 // Guardar y compartir un archivo (respaldo). En Android: escribe en caché y abre "Compartir"
 // para guardarlo en Drive, Descargas, WhatsApp, etc.
 export async function saveFile(name, text) {
+  if (window.claude && typeof window.claude.use === 'function') {
+    const dl = await window.claude.use('downloads');
+    if (dl) { await dl.save({ filename: name, data: text }); return true; }
+  }
   const FS = plug('Filesystem'); const Sh = plug('Share');
   if (FS && Sh && isNative()) {
     const res = await FS.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });

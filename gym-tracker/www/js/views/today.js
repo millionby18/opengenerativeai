@@ -5,6 +5,7 @@ import { suggest, stagnation, weekStreak, trainedDates, fmt, workSets } from '..
 import { PRINCIPLES } from '../../data/science.js';
 import { ic, esc, refChips, fmtDate, fmtDur, sheet, toast, $$ } from '../ui.js';
 import { startWorkout } from './workout.js';
+import { inClaude } from '../cloud.js';
 
 const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -68,7 +69,7 @@ export function renderToday(_p, { go, rerender }) {
       <p>Sin mejorar tu 1RM estimado desde el ${fmtDate(s.since, { day: 'numeric', month: 'short' })}${s.declining ? ', y bajando' : ''}. Opciones con respaldo: 1) baja un 10 % y vuelve a progresar; 2) cambia el rango de reps (por ejemplo, de 6–8 a 10–12); 3) ajusta el volumen o el descanso (2–3 min en compuestos); 4) revisa sueño y proteína.</p>${refChips(['plotkin2022', 'singer2024', 'morton2018'])}</div>`));
   }
   const daysSinceBackup = st.lastBackup ? (Date.now() - st.lastBackup) / 86400000 : Infinity;
-  if (st.sessions.length >= 3 && daysSinceBackup > 14) {
+  if (!inClaude() && st.sessions.length >= 3 && daysSinceBackup > 14) {
     alerts.push(`<div class="rec info"><div class="t">${ic('download').replace('<svg', '<svg style="width:16px;vertical-align:-3px;margin-right:6px"')}Haz un respaldo</div><p>Tus datos solo viven en este teléfono. Guarda una copia en Drive o en tu correo por si lo pierdes o cambias de teléfono.</p><button class="btn sm" style="margin-top:10px" data-go-settings>Ir a respaldo</button></div>`);
   }
 

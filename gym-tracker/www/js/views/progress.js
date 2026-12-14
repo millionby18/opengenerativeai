@@ -111,6 +111,6 @@ function sessionSheet(sid, rerender) {
     <button class="btn danger block" style="margin-top:12px" data-del>${ic('trash')}Eliminar sesión</button>`);
   s.el.querySelector('[data-del]').onclick = async () => {
     if (!(await confirmBox('¿Eliminar sesión?', 'Se borrará del historial y de las estadísticas.', 'Eliminar', true))) return;
-    store.update((x) => { x.sessions = x.sessions.filter((y) => y.id !== sid); }); s.close(); rerender && rerender();
+    store.update((x) => { x.sessions = x.sessions.filter((y) => y.id !== sid); x.deletedSessions = [...(x.deletedSessions || []), sid].slice(-500); }); s.close(); rerender && rerender();
   };
 }

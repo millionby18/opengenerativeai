@@ -3,6 +3,7 @@ import * as store from './store.js';
 import { loadExtended } from './library.js';
 import { ic, $, $$, showRef, closeTopSheet, bindCharts, toast } from './ui.js';
 import { onBack, onResume, exitApp, isNative } from './native.js';
+import { initCloud, schedule, inClaude } from './cloud.js';
 import { renderToday } from './views/today.js';
 import { renderRoutine } from './views/routine.js';
 import { renderWorkout } from './views/workout.js';
@@ -80,12 +81,18 @@ async function boot() {
     toast('Recuperado tu entrenamiento en curso');
   }
   render(true);
+  store.setPersistHook(schedule);
+  initCloud(() => {
+    const s2 = store.get();
+    if (nav.cur.name === 'onboarding' && s2.profile.onboarded) { nav.stack = []; nav.cur = { name: s2.draft ? 'workout' : 'today', params: {} }; }
+    render(false);
+  });
 }
 window.addEventListener('error', (e) => console.error(e.message));
 boot();
 
 // Fuera de Android (iPhone / navegador): modo sin conexión y almacenamiento persistente
-if (!isNative()) {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if (!isNative() && !inClaude()) {
+  try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) { /* sin modo sin conexión */ }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) { /* nada */ }
 }

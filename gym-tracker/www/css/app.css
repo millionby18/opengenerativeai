@@ -229,3 +229,4 @@ details summary { cursor: pointer; list-style: none; } details summary::-webkit-
 .ss-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-3, #8fb8ff); background: rgba(47,125,255,.14); border: 1px solid rgba(47,125,255,.35); border-radius: 6px; padding: 1px 6px; margin-right: 2px; vertical-align: 1px; }
 .chk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2, #c9d2e0); }
 .chk input { width: 18px; height: 18px; accent-color: var(--blue); }
+.idx .accent { color: var(--blue-2); font-weight: 600; }

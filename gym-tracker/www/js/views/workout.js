@@ -31,9 +31,12 @@ function buildEntry(st, it, first) {
   for (let i = 0; i < n; i++) {
     const wi = sug && sug.weights ? sug.weights[i] : w;
     const target = it.scheme ? it.scheme[i] : sug && sug.targets ? sug.targets[i] ?? sug.reps : (sug ? sug.reps : it.hi);
-    sets.push({ w: wi ?? '', r: '', rir: it.rir ?? 2, warm: false, done: false, target });
+    const sr = it.setRir; let rir = it.rir ?? 2;
+    if (sr && i === 0 && sr.first != null) rir = sr.first;
+    if (sr && i === n - 1 && n > 1 && sr.last != null) rir = sr.last;
+    sets.push({ w: wi ?? '', r: '', rir, warm: false, done: false, target, ...(it.dropLast && i === n - 1 ? { drop: true } : {}) });
   }
-  return { exId: it.exId, name: it.name, item: { sets: n, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest, timed: !!it.timed, scheme: it.scheme || null, side: !!it.side, group: it.group || null, fail: !!it.fail, fromDefaults: !!it.fromDefaults }, sets, note: it.note || '', sug: sug ? { kind: sug.kind, text: sug.text } : null };
+  return { exId: it.exId, name: it.name, item: { sets: n, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest, timed: !!it.timed, scheme: it.scheme || null, side: !!it.side, group: it.group || null, fail: !!it.fail, fromDefaults: !!it.fromDefaults, setRir: it.setRir || null, dropLast: !!it.dropLast }, sets, note: it.note || '', sug: sug ? { kind: sug.kind, text: sug.text } : null };
 }
 
 // ── Temporizador de descanso ──
@@ -88,7 +91,7 @@ export function renderWorkout(_p, { go, back, rerender }) {
       const prev = s.warm ? '' : (lastWork[wi - 1] ? `${fmt(lastWork[wi - 1].w)}×${lastWork[wi - 1].r}` : '–');
       const isPr = s.done && !s.warm && rec && !(en.item && en.item.timed) && e1rm(+s.w, +s.r, s.rir) > rec.e1rm * 1.001;
       return `<tr class="${s.done ? 'done' : ''}">
-        <td class="idx ${s.warm ? 'warm' : ''}" data-setmenu="${ei}:${si}">${idx}</td>
+        <td class="idx ${s.warm ? 'warm' : ''}" data-setmenu="${ei}:${si}">${idx}${s.drop ? '<br><span class="tiny accent">+drop</span>' : ''}</td>
         <td class="prev">${prev}${isPr ? '<br><span class="pr-badge">Récord</span>' : ''}</td>
         <td><input type="number" inputmode="decimal" step="any" value="${s.w === '' || s.w == null ? '' : s.w}" placeholder="${unit}" data-f="w" data-i="${ei}:${si}"></td>
         <td><input type="number" inputmode="numeric" value="${s.r === '' || s.r == null ? '' : s.r}" placeholder="${s.target || (s.warm ? '' : en.item.hi || '')}" data-f="r" data-i="${ei}:${si}"></td>

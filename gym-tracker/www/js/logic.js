@@ -313,6 +313,12 @@ export function weekStreak(state, target) {
   return { streak, thisWeek: perWeek[cur] || 0, perWeek };
 }
 
+// Esfuerzo: "RIR 2" o, con reglas por serie, "RIR 1 → fallo"
+export function rirText(it) {
+  const sr = it && it.setRir;
+  if (sr && sr.first != null && sr.last != null && sr.first !== sr.last) return `RIR ${sr.first} → ${sr.last === 0 ? 'fallo' : `RIR ${sr.last}`}`;
+  return `RIR ${it && it.rir != null ? it.rir : 2}`;
+}
 // Texto de la prescripción: "4 × 8–10", "4 × 12·10·8·6", "3 × 45 s", "3 × al fallo", con "por lado" si aplica.
 export function rxText(it, { rir = true } = {}) {
   if (!it) return '';
@@ -322,5 +328,7 @@ export function rxText(it, { rir = true } = {}) {
   else if (it.fail && it.rir === 0 && it.fromDefaults) reps = 'al fallo';
   else reps = it.lo === it.hi ? `${it.lo}` : `${it.lo}–${it.hi}`;
   if (it.timed && !it.scheme) reps += ' s';
-  return `${sets} × ${reps}${it.side ? ' por lado' : ''}${rir && !it.timed ? ` · RIR ${it.rir ?? 2}` : ''}`;
+  let eff = it.dropLast ? ' + drop set' : '';
+  if (rir && !it.timed) eff += ` · ${rirText(it)}`;
+  return `${sets} × ${reps}${it.side ? ' por lado' : ''}${eff}`;
 }

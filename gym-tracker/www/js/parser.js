@@ -8,7 +8,7 @@ const STOP = new Set(['de', 'con', 'en', 'la', 'el', 'los', 'las', 'a', 'al', 'y
 const SPLIT_WORDS = new Set(('dia dias day lunes martes miercoles jueves viernes sabado domingo sesion rutina entreno entrenamiento workout semana bloque fase ' +
   'push pull leg legs pierna piernas torso full body fullbody upper lower empuje tiron traccion brazo brazos pecho espalda hombro hombros deltoides ' +
   'gluteo gluteos biceps triceps cuadriceps femoral femorales isquios isquiotibiales gemelo gemelos pantorrilla pantorrillas abdomen abdominal abdominales abs core ' +
-  'trapecio trapecios antebrazo antebrazos dorsal dorsales tren superior inferior posterior anterior cadena cardio descanso off rest ' +
+  'aductor aductores abductor abductores pierna trapecio trapecios antebrazo antebrazos dorsal dorsales tren superior inferior posterior anterior cadena cardio descanso off rest ' +
   'a b c d e f 1 2 3 4 5 6 7 i ii iii iv v vi vii y e mas con parte enfoque foco primero segundo tercero cuarto quinto uno dos tres cuatro cinco seis siete pesado ligero fuerza hipertrofia').split(' '));
 const DAY_START = /^(d[ií]a|day|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|sesi[oó]n|semana|bloque|fase|entreno|entrenamiento|workout|rutina)\b/i;
 // Vocabulario de ejercicios: si una línea lo contiene, no es un título.
@@ -91,10 +91,22 @@ export function scoreName(input, ex) {
   return Math.max(0, Math.min(best, 1));
 }
 
-export function matchExercise(input, pool, extPool = []) {
+// Grupo muscular escrito como etiqueta ("Tríceps: … fondos") → ayuda a elegir la variante correcta.
+const LABEL_MUSCLES = [[/hombro|deltoide/, ['hombro_ant', 'hombro_lat', 'hombro_post']], [/pecho|pectoral/, ['pecho']], [/tricep/, ['triceps']], [/bicep/, ['biceps', 'antebrazo']],
+  [/espalda|dorsal/, ['dorsales', 'espalda_alta']], [/cuadricep/, ['cuadriceps']], [/femoral|isquio/, ['isquios']], [/pantorrilla|gemelo/, ['gemelos']],
+  [/gluteo/, ['gluteos']], [/abductor/, ['abductores']], [/aductor/, ['aductores']], [/abdom|abs\b|core/, ['abdomen']], [/trapecio/, ['trapecio']], [/antebrazo/, ['antebrazo']]];
+export function labelMuscles(label) {
+  const t = norm(label); const out = new Set();
+  for (const [re, ms] of LABEL_MUSCLES) if (re.test(t)) ms.forEach((m) => out.add(m));
+  return out;
+}
+// Nombres genéricos ("Remo", "Curl", "Press"): se aceptan, pero se marcan para revisar.
+const GENERIC = new Set(['remo', 'curl', 'press', 'jalon', 'extension', 'extensiones', 'elevaciones', 'elevacion', 'aperturas', 'triceps', 'biceps', 'abs']);
+export function matchExercise(input, pool, extPool = [], hint = null) {
   let best = null; let bestS = 0; let second = null; let secondS = 0;
   for (const ex of pool) {
-    const s = scoreName(input, ex);
+    let s = scoreName(input, ex);
+    if (hint && hint.size && s > 0.4) s += hint.has(ex.m) ? 0.3 : -0.15;
     if (s > bestS) { second = best; secondS = bestS; best = ex; bestS = s; } else if (s > secondS) { second = ex; secondS = s; }
   }
   if (bestS < 0.7 && extPool.length) {
@@ -104,6 +116,8 @@ export function matchExercise(input, pool, extPool = []) {
       if (s > bestS && s >= 0.7) { best = ex; bestS = s; }
     }
   }
+  if (GENERIC.has(canon(input))) bestS = Math.min(bestS, 0.7);
+  bestS = Math.min(bestS, 1);
   return { ex: bestS >= 0.5 ? best : null, score: bestS, alt: second, altScore: secondS };
 }
 
@@ -241,33 +255,47 @@ function splitExercises(text, pool) {
   if (!parts && /,|;/.test(body)) parts = tryParts(body.split(/\s*[;]\s*|\s*,\s*(?=[a-záéíóúñ])/i));
   if (!parts && /\s(y|e)\s|\s\/\s|\s&\s/i.test(body)) parts = tryParts(body.split(/\s+(?:y|e|&|\/)\s+/i));
   if (!parts) return { parts: [t], superset: false };
-  return { parts, superset: !!ssMatch || /\+/.test(body) || (/\s(y|e)\s/i.test(body) && !/,/.test(body)) };
+  return { parts, superset: !!ssMatch || /\+/.test(body) };
 }
 
+const LABEL = '\u0001';
 export function parseRoutine(text, pool, extPool = [], goal = 'ambos', unit = 'kg') {
   PROFILE_UNIT = unit;
   const src = tableToText(text.replace(/\r/g, '').split('\n'));
   // 1) Separa "Lunes: press banca 4x10, aperturas 3x12" en título + ejercicios
-  const lines = [];
+  const lines = []; const globals = [];
   for (const raw of src) {
     const t = raw.trim();
     if (!t) continue;
-    const m = t.match(/^([^:]{2,45}):\s*(.+)$/);
+    // Línea que aplica a toda la rutina: "Todas las series 2×6-8 (primera serie a 1 del fallo)…"
+    if (/^(todas?\s+(las\s+)?series|todos\s+(los\s+)?ejercicios|en\s+todos|para\s+todos|todas?\s+las\s+series|cada\s+ejercicio|todo\s+a)\b/i.test(norm(t))) {
+      const g = parseLine(t);
+      if (g && (g.hasRx || /fallo|rir|rpe|drop/i.test(t))) { globals.push({ p: g, raw: t }); continue; }
+    }
+    const m = t.match(/^([^:;]{2,45})[:;]\s*(.+)$/);
     if (m) {
       const head = m[1];
       const nh = norm(head);
-      const isDay = DAY_START.test(nh) || nh.split(' ').filter(Boolean).every((w) => SPLIT_WORDS.has(w) || /^\d+$/.test(w));
-      const tail = parseLine(m[2]);
-      if (isDay && !/^(super|bi|tri)\s*-?\s*serie|^circuito|^ss\b/i.test(nh) && tail && (tail.hasRx || matchExercise(tail.name, pool).score >= 0.75)) { lines.push(head); lines.push(m[2]); continue; }
+      const tailTxt = m[2].trim();
+      const tail = parseLine(tailTxt);
+      const isDay = DAY_START.test(nh);
+      const isLabel = !isDay && nh.split(' ').filter(Boolean).every((w) => SPLIT_WORDS.has(w) || /^\d+$/.test(w));
+      if (/^(super|bi|tri)\s*-?\s*serie|^circuito|^ss\b/i.test(nh)) { lines.push(t); continue; }
+      // "Glúteo: no tengo" / "Cardio: nada" → se ignora
+      if ((isLabel || isDay) && /^(no\s+tengo|ninguno|ninguna|nada|n\/?a|sin\s+ejercicios?|-+|—|libre|descanso)\.?$/i.test(norm(tailTxt))) continue;
+      if (isDay && tail && (tail.hasRx || matchExercise(tail.name, pool).score >= 0.75)) { lines.push(head); lines.push(tailTxt); continue; }
+      // "Hombro: press militar y elevaciones laterales" → etiqueta del grupo muscular + ejercicios del mismo día
+      if (isLabel && tail && tail.name) { lines.push(LABEL + head.trim()); lines.push(tailTxt); continue; }
     }
     lines.push(t);
   }
 
   const days = [];
-  let cur = null; let last = null; let gseq = 0; let pendingHeader = null;
+  let cur = null; let last = null; let gseq = 0; let pendingHeader = null; let hint = null;
   const ensureDay = () => { if (!cur) { cur = { name: pendingHeader || `Día ${days.length + 1}`, items: [] }; days.push(cur); pendingHeader = null; } return cur; };
   // Dos títulos seguidos ("Lunes" y debajo "Pecho") se juntan en uno: "Lunes · Pecho"
   const newDay = (name) => {
+    hint = null;
     if (cur && !cur.items.length && cur.name && name) {
       if (/^(rutina|programa|plan|mi rutina|semana|bloque|fase)\b/.test(norm(cur.name)) || /\b(descanso|off|rest)\b/.test(norm(cur.name))) { cur.name = name; last = null; return; }
       cur.name = `${cur.name} · ${name}`; last = null; return;
@@ -276,6 +304,7 @@ export function parseRoutine(text, pool, extPool = [], goal = 'ambos', unit = 'k
   };
 
   for (const line of lines) {
+    if (line.startsWith(LABEL)) { const d = ensureDay(); (d.labels = d.labels || []).push(line.slice(1)); hint = labelMuscles(line.slice(1)); last = null; continue; }
     const n = norm(line);
     if (!n) continue;
     const p0 = parseLine(line);
@@ -306,7 +335,7 @@ export function parseRoutine(text, pool, extPool = [], goal = 'ambos', unit = 'k
       let p = parsedParts[k];
       if (!p || !p.name || p.name.length < 2) continue;
       if (!p.hasRx && shared && parts.length > 1) p = { ...shared, name: p.name, note: p.note || shared.note, side: p.side || shared.side, group: p.group };
-      const m = parts.length > 1 ? matchExercise(p.name, pool, extPool) : (m0 && m0.score >= 0.7 ? m0 : matchExercise(p.name, pool, extPool));
+      const m = hint && hint.size ? matchExercise(p.name, pool, extPool, hint) : parts.length > 1 ? matchExercise(p.name, pool, extPool) : (m0 && m0.score >= 0.7 ? m0 : matchExercise(p.name, pool, extPool));
       // Sin prescripción y sin parecido con un ejercicio: título corto o nota
       if (!p.hasRx && (!m.ex || m.score < 0.6) && !EX_WORDS.test(norm(p.name))) {
         if (norm(line).split(' ').length <= 5 && parts.length === 1) newDay(line.replace(/[:]+\s*$/, '').trim());
@@ -324,7 +353,46 @@ export function parseRoutine(text, pool, extPool = [], goal = 'ambos', unit = 'k
     const cnt = {}; d.items.forEach((i) => { if (i.group) cnt[i.group] = (cnt[i.group] || 0) + 1; });
     d.items.forEach((i) => { if (i.group && cnt[i.group] < 2) i.group = null; delete i.noRx; });
   }
+  // Prescripción general ("Todas las series 2×6-8 …") para los ejercicios que no traen la suya
+  if (globals.length) {
+    const g = globals[globals.length - 1];
+    const set = setRules(g.raw);
+    for (const d of days) for (const it of d.items) {
+      if (it.fromDefaults) applyRx(it, { ...g.p, fail: false, note: '' }, goal, null);
+      if (set.first != null || set.last != null) { it.setRir = set; it.rir = set.first ?? it.rir; }
+      if (set.drop) it.dropLast = true;
+      const extra = (set.first != null || set.last != null) ? '' : set.text || g.p.note.replace(/\b(primera|ultima|última)[^;]*/gi, '').replace(/^[;\s]+|[;\s]+$/g, '');
+      if (extra) it.note = [...new Set([it.note, extra].filter(Boolean))].join('; ');
+    }
+  }
+  // Nombre del día con sus grupos musculares: "Día 1 · Hombro, Pecho, Tríceps"
+  for (const d of days) {
+    if (d.labels && d.labels.length) {
+      const base = d.name.split(' · ')[0].replace(/^d[ií]a\s*(\d)/i, 'Día $1');
+      const PRETTY = { triceps: 'Tríceps', biceps: 'Bíceps', cuadriceps: 'Cuádriceps', gluteo: 'Glúteo', gluteos: 'Glúteos', isquios: 'Isquios', abdomen: 'Abdomen' };
+      d.name = `${base} · ${d.labels.map((l) => PRETTY[norm(l)] || (l.charAt(0).toUpperCase() + l.slice(1).toLowerCase())).join(', ')}`;
+    } else d.name = d.name.replace(/^d[ií]a\s*(\d)/i, 'Día $1');
+    delete d.labels;
+  }
   return days.filter((d) => d.items.length);
+}
+
+// Reglas por serie escritas en texto: "primera serie una antes del fallo", "última serie al fallo", "dropset"
+function setRules(raw) {
+  const t = norm(raw);
+  const words = { una: 1, uno: 1, dos: 2, tres: 3, cero: 0 };
+  const out = { first: null, last: null, drop: /drop\s*set|dropset|serie descendente/.test(t), text: '' };
+  let m = t.match(/primera(?: serie)?[^.;()]*?\b(una|uno|dos|tres|\d)\s*(?:rep\w*\s*)?(?:antes del|del|de|al)\s*fallo/) || t.match(/primera(?: serie)?[^.;()]*?\brir\s*(\d)/);
+  if (m) out.first = words[m[1]] ?? +m[1];
+  else if (/primera(?: serie)?[^.;()]*?\b(?:al|hasta el) fallo/.test(t)) out.first = 0;
+  if (/(?:ultima|ultim)(?: serie)?[^.;()]*?\b(?:al|hasta el|a) fallo|fallo en la ultima/.test(t)) out.last = 0;
+  m = t.match(/(?:ultima)(?: serie)?[^.;()]*?\brir\s*(\d)/); if (m) out.last = +m[1];
+  const parts = [];
+  if (out.first != null) parts.push(out.first === 0 ? '1.ª serie al fallo' : `1.ª serie a ${out.first} rep${out.first > 1 ? 's' : ''} del fallo`);
+  if (out.last != null) parts.push(`última serie ${out.last === 0 ? 'al fallo' : `a ${out.last} del fallo`}${out.drop ? ' + drop set' : ''}`);
+  else if (out.drop) parts.push('drop set en la última serie');
+  out.text = parts.join(' · ').replace(/^./, (c) => c.toUpperCase());
+  return out;
 }
 
 let PROFILE_UNIT = 'kg';

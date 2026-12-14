@@ -2,7 +2,7 @@
 import * as store from '../store.js';
 import { getEx, allMain, allExtended, MUSCLES, incFor } from '../library.js';
 import { parseRoutine, defaultsFor } from '../parser.js';
-import { analyzeRoutine, routineVolume, volumeStatus, bestFor, fmt, round, rxText } from '../logic.js';
+import { analyzeRoutine, routineVolume, volumeStatus, bestFor, fmt, round, rxText, rirText } from '../logic.js';
 import { ic, esc, sheet, toast, confirmBox, refChips, tierBadge, thumb, $$ } from '../ui.js';
 import { pickExercise, showExercise } from './library.js';
 import { incSheet } from './workout.js';
@@ -24,7 +24,7 @@ function importView(params, { go, back, rerender }) {
   const hasRoutine = !!store.activeRoutine();
   const preview = parsed ? parsed.map((d, di) => `<div class="parsed-day"><div class="hd">${ic('calendar').replace('<svg', '<svg style="width:18px;color:var(--blue-2)"')}<input value="${esc(d.name)}" data-dname="${di}"><button class="icon-btn" style="width:32px;height:32px" data-ddel="${di}">${ic('trash')}</button></div>
     ${d.items.map((it, ii) => { const ex = getEx(it.exId); return `<div class="pi ${ex ? '' : 'unmatched'} tap" data-pedit="${di}:${ii}">${ex ? thumb(ex) : `<div class="thumb none">${ic('alert')}</div>`}<div class="grow"><div style="font-weight:600">${esc(ex ? ex.n : it.name)}</div>
-      <div class="small">${it.group ? `<span class="ss-tag">Superserie ${it.group}</span> ` : ''}<span class="num" style="font-size:15px">${rxText(it, { rir: false })}</span> <span class="muted">· RIR ${it.rir}${it.weight ? ` · ${fmt(it.weight)} ${st.profile.unit}` : ''}${it.rest ? ` · desc. ${Math.round(it.rest / 6) / 10} min` : ''}</span></div>
+      <div class="small">${it.group ? `<span class="ss-tag">Superserie ${it.group}</span> ` : ''}<span class="num" style="font-size:15px">${rxText(it, { rir: false })}</span> <span class="muted">· ${rirText(it)}${it.weight ? ` · ${fmt(it.weight)} ${st.profile.unit}` : ''}${it.rest ? ` · desc. ${Math.round(it.rest / 6) / 10} min` : ''}</span></div>
       ${it.note ? `<div class="tiny" style="color:var(--text-2)">${esc(it.note)}</div>` : ''}<div class="raw">"${esc(it.raw)}"${!ex ? ' <span class="badge-warn">· Toca para identificarlo</span>' : it.score < 0.75 ? ' <span class="badge-warn">· Revisa si es correcto</span>' : ''}${it.fromDefaults ? ' <span class="muted">· rango sugerido por tu objetivo</span>' : ''}</div></div>${tierBadge(ex && ex.tier)}</div>`; }).join('')}
     <div class="pi"><button class="btn sm ghost" data-padd="${di}">${ic('plus')}Añadir ejercicio</button></div></div>`).join('') : '';
   const unmatched = parsed ? parsed.reduce((a, d) => a + d.items.filter((i) => !i.exId).length, 0) : 0;
@@ -64,7 +64,7 @@ function importView(params, { go, back, rerender }) {
       if (sv) sv.onclick = () => {
         const name = root.querySelector('#rn').value.trim() || 'Mi rutina';
         const routine = { id: store.uid(), name, created: Date.now(), nextIdx: 0, sourceText: importText,
-          days: parsed.map((d) => ({ id: store.uid(), name: d.name, items: d.items.map((it) => ({ id: store.uid(), exId: it.exId, name: it.name, sets: it.sets, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest || null, weight: it.weight || null, note: it.note || '', timed: !!it.timed, scheme: it.scheme || null, side: !!it.side, group: it.group || null, fail: !!it.fail })) })) };
+          days: parsed.map((d) => ({ id: store.uid(), name: d.name, items: d.items.map((it) => ({ id: store.uid(), exId: it.exId, name: it.name, sets: it.sets, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest || null, weight: it.weight || null, note: it.note || '', timed: !!it.timed, scheme: it.scheme || null, side: !!it.side, group: it.group || null, fail: !!it.fail, setRir: it.setRir || null, dropLast: !!it.dropLast })) })) };
         store.update((s) => { s.routines.push(routine); s.activeRoutine = routine.id; if (parsed.length && s.profile.daysPerWeek < parsed.length) s.profile.daysPerWeek = Math.min(7, parsed.length); });
         parsed = null; importText = ''; tabSel = 'analysis';
         toast('Rutina guardada');
@@ -122,7 +122,7 @@ function routineView(r, { go, rerender }) {
   const st = store.get();
   const lookup = getEx;
   const days = r.days.map((d, di) => `<div class="card tight"><div class="row" style="margin-bottom:4px"><div class="grow"><h3 style="font-size:20px;text-transform:uppercase">${esc(d.name)}</h3><div class="muted small">${d.items.length} ${(d.items.length) === 1 ? 'ejercicio' : 'ejercicios'} · ${d.items.reduce((a, i) => a + (i.sets || 0), 0)} ${(d.items.reduce((a, i) => a + (i.sets || 0), 0)) === 1 ? 'serie' : 'series'}${(r.nextIdx || 0) === di ? ' · <span style="color:var(--blue-3)">Siguiente</span>' : ''}</div></div><button class="icon-btn" data-dmenu="${di}">${ic('dots')}</button></div>
-    ${d.items.map((it, ii) => { const ex = lookup(it.exId); return `<div class="ex-row tap" data-iedit="${di}:${ii}">${ex ? thumb(ex) : `<div class="thumb none">${ic('alert')}</div>`}<div class="grow"><div style="font-weight:600">${esc(ex ? ex.n : it.name)}</div><div class="muted small">${it.group ? `<span class="ss-tag">Superserie ${it.group}</span> ` : ''}<span class="num" style="font-size:15px;color:var(--text-2)">${rxText(it, { rir: false })}</span> · RIR ${it.rir ?? 2}${it.rest ? ` · ${Math.round(it.rest / 6) / 10} min` : ''}</div>${it.note ? `<div class="tiny muted">${esc(it.note)}</div>` : ''}</div>${tierBadge(ex && ex.tier)}</div>`; }).join('')}
+    ${d.items.map((it, ii) => { const ex = lookup(it.exId); return `<div class="ex-row tap" data-iedit="${di}:${ii}">${ex ? thumb(ex) : `<div class="thumb none">${ic('alert')}</div>`}<div class="grow"><div style="font-weight:600">${esc(ex ? ex.n : it.name)}</div><div class="muted small">${it.group ? `<span class="ss-tag">Superserie ${it.group}</span> ` : ''}<span class="num" style="font-size:15px;color:var(--text-2)">${rxText(it, { rir: false })}</span> · ${rirText(it)}${it.rest ? ` · ${Math.round(it.rest / 6) / 10} min` : ''}</div>${it.note ? `<div class="tiny muted">${esc(it.note)}</div>` : ''}</div>${tierBadge(ex && ex.tier)}</div>`; }).join('')}
     <button class="btn sm ghost" style="margin-top:6px" data-iadd="${di}">${ic('plus')}Añadir ejercicio</button></div>`).join('');
 
   // Análisis

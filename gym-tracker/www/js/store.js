@@ -46,14 +46,27 @@ function load() {
     if (typeof localStorage === 'undefined') return fresh();
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
-    const s = JSON.parse(raw);
-    const base = fresh();
-    return { ...base, ...s, profile: { ...base.profile, ...(s.profile || {}) } };
+    return normalize(JSON.parse(raw));
   } catch (e) {
     console.error('Error leyendo datos', e);
-    try { const prev = localStorage.getItem(BACKUP_KEY); if (prev) return JSON.parse(prev); } catch (_) { /* nada */ }
+    try { const prev = localStorage.getItem(BACKUP_KEY); if (prev) return normalize(JSON.parse(prev)); } catch (_) { /* nada */ }
     return fresh();
   }
+}
+
+// Completa lo que falte y corrige tipos, para que unos datos dañados nunca impidan abrir la app.
+function normalize(d) {
+  const base = fresh();
+  if (!d || typeof d !== 'object') return base;
+  const s = { ...base, ...d, profile: { ...base.profile, ...(d.profile && typeof d.profile === 'object' ? d.profile : {}) } };
+  for (const k of ['routines', 'sessions', 'custom', 'bodyweight', 'deletedSessions']) if (!Array.isArray(s[k])) s[k] = [];
+  for (const k of ['attendance', 'exPrefs', 'dismissed']) if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
+  if (!Array.isArray(s.profile.plates)) s.profile.plates = base.profile.plates;
+  s.routines = s.routines.filter((r) => r && typeof r === 'object').map((r) => ({ ...r, days: Array.isArray(r.days) ? r.days.filter(Boolean).map((dy) => ({ ...dy, items: Array.isArray(dy.items) ? dy.items.filter(Boolean) : [] })) : [] }));
+  s.sessions = s.sessions.filter((x) => x && typeof x === 'object' && typeof x.date === 'string').map((x) => ({ ...x, entries: Array.isArray(x.entries) ? x.entries.filter(Boolean).map((en) => ({ ...en, sets: Array.isArray(en.sets) ? en.sets.filter(Boolean) : [] })) : [] }));
+  if (s.draft && (typeof s.draft !== 'object' || !Array.isArray(s.draft.entries))) s.draft = null;
+  else if (s.draft) { s.draft.entries = s.draft.entries.filter((en) => en && Array.isArray(en.sets)); if (typeof s.draft.start !== 'number') s.draft.start = Date.now(); }
+  return s;
 }
 
 let saveTimer = null;
@@ -89,17 +102,19 @@ export function importJSON(text) {
   const obj = JSON.parse(text);
   const data = obj && obj.data ? obj.data : obj;
   if (!data || !Array.isArray(data.sessions) || !Array.isArray(data.routines)) throw new Error('El archivo no es un respaldo válido de GymLog.');
-  const base = fresh();
-  state = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  state = normalize(data);
   save(true);
   listeners.forEach((l) => l(state));
 }
 // Reemplaza el estado (al cargar desde la nube) sin marcarlo como cambio nuevo
 export function replace(data) {
-  const base = fresh();
-  state = { ...base, ...data, profile: { ...base.profile, ...(data.profile || {}) } };
+  state = normalize(data);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) { /* nada */ }
   listeners.forEach((l) => l(state));
+}
+// Vuelve a la copia anterior guardada en el teléfono (por si los datos actuales están dañados)
+export function restorePrev() {
+  try { const prev = localStorage.getItem(BACKUP_KEY); if (prev) { state = normalize(JSON.parse(prev)); save(true); } } catch (_) { /* nada */ }
 }
 export function resetAll() { state = fresh(); save(true); listeners.forEach((l) => l(state)); }
 

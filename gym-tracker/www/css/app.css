@@ -219,3 +219,8 @@ ol.cues { margin: 0; padding-left: 20px; display: flex; flex-direction: column; 
 .kbd-num { font-family: var(--display); font-size: 17px; font-weight: 600; }
 details summary { cursor: pointer; list-style: none; } details summary::-webkit-details-marker { display: none; }
 .fab-row { position: sticky; bottom: calc(var(--nav-h) + var(--safe-bottom) + 8px); display: flex; gap: 10px; z-index: 5; }
+
+/* Pantalla de error (en lugar de una pantalla negra) */
+.crash { padding: calc(env(safe-area-inset-top) + 32px) 20px 32px; display: flex; flex-direction: column; gap: 12px; }
+.crash h1 { font-family: var(--display); font-size: 30px; text-transform: uppercase; margin: 0; }
+.crash pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; color: var(--muted, #8b95a7); background: #0b1018; border: 1px solid #1a2230; border-radius: 10px; padding: 10px; user-select: text; -webkit-user-select: text; }

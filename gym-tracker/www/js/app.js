@@ -40,12 +40,38 @@ export function render(resetScroll = false) {
   const key = nav.cur.name;
   if (!resetScroll) scrollMemo[key] = window.scrollY;
   const view = VIEWS[key] || renderToday;
-  const out = view(nav.cur.params, { go, back, tab, rerender: () => render(false) });
-  app.innerHTML = out.html + (out.hideNav ? '' : navHtml(key));
-  app.style.paddingBottom = out.hideNav ? '24px' : '';
-  bindCharts(app);
-  out.bind && out.bind(app);
-  window.scrollTo(0, resetScroll ? 0 : (scrollMemo[key] || 0));
+  try {
+    const out = view(nav.cur.params, { go, back, tab, rerender: () => render(false) });
+    app.innerHTML = out.html + (out.hideNav ? '' : navHtml(key));
+    app.style.paddingBottom = out.hideNav ? '24px' : '';
+    bindCharts(app);
+    out.bind && out.bind(app);
+    window.scrollTo(0, resetScroll ? 0 : (scrollMemo[key] || 0));
+    window.__gymlogOk = true;
+  } catch (e) {
+    console.error('Error al mostrar', key, e);
+    if (key !== 'today') { nav.stack = []; nav.cur = { name: 'today', params: {} }; if (!render.retry) { render.retry = true; try { render(true); return; } finally { render.retry = false; } } }
+    showCrash(e);
+  }
+}
+
+// Si algo falla, nunca una pantalla negra: se muestra el error y cómo seguir.
+function showCrash(e) {
+  window.__gymlogOk = true;
+  const msg = String((e && (e.stack || e.message)) || e).slice(0, 600).replace(/[<&>]/g, (c) => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;' }[c]));
+  const app = $('#app');
+  app.innerHTML = `<div class="crash"><h1>Algo salió mal</h1><p class="muted">Tus datos siguen guardados. Prueba estas opciones:</p>
+    <button class="btn primary block" data-crash="reload">Reintentar</button>
+    ${store.get().draft ? '<button class="btn ghost block" data-crash="draft">Descartar el entrenamiento en curso</button>' : ''}
+    <button class="btn ghost block" data-crash="prev">Volver a la copia anterior de tus datos</button>
+    <p class="muted small">Si se repite, copia este texto y mándamelo:</p><pre>${msg}</pre></div>`;
+  app.querySelectorAll('[data-crash]').forEach((b) => b.onclick = () => {
+    const a = b.dataset.crash;
+    if (a === 'draft') store.update((s) => { s.draft = null; }, { silent: true });
+    if (a === 'prev') store.restorePrev();
+    nav.stack = []; nav.cur = { name: 'today', params: {} };
+    try { render(true); } catch (err) { showCrash(err); }
+  });
 }
 
 function navHtml(active) {
@@ -74,7 +100,11 @@ onResume(() => { if (nav.cur.name === 'workout') render(false); });
 
 // Avisa si hay un entrenamiento sin terminar
 async function boot() {
-  await loadExtended();
+  // La biblioteca ampliada no detiene el arranque: se espera como mucho 3 s y se termina de cargar después.
+  const ext = loadExtended().then(() => { if (extWaited) render(false); });
+  let extWaited = false;
+  await Promise.race([ext, new Promise((r) => setTimeout(r, 3000))]);
+  extWaited = true;
   const st = store.get();
   if (st.draft && st.profile.onboarded) {
     nav.cur = { name: 'workout', params: {} };
@@ -89,7 +119,7 @@ async function boot() {
   });
 }
 window.addEventListener('error', (e) => console.error(e.message));
-boot();
+boot().catch((e) => { console.error(e); showCrash(e); });
 
 // Fuera de Android (iPhone / navegador): modo sin conexión y almacenamiento persistente
 if (!isNative() && !inClaude()) {

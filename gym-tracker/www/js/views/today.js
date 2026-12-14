@@ -1,7 +1,7 @@
 // Pantalla "Hoy": próximo entrenamiento, semana, alertas y accesos rápidos.
 import * as store from '../store.js';
 import { getEx, exName, incFor } from '../library.js';
-import { suggest, stagnation, weekStreak, trainedDates, fmt, workSets } from '../logic.js';
+import { suggest, stagnation, weekStreak, trainedDates, fmt, workSets, rxText } from '../logic.js';
 import { PRINCIPLES } from '../../data/science.js';
 import { ic, esc, refChips, fmtDate, fmtDur, sheet, toast, $$ } from '../ui.js';
 import { startWorkout } from './workout.js';
@@ -43,7 +43,7 @@ export function renderToday(_p, { go, rerender }) {
       if (s && s.kind === 'up') ups++;
       const right = s && s.kind === 'up' ? `<span class="tag" style="background:var(--blue-dim);color:var(--blue-3)">${ic('up').replace('<svg', '<svg style="width:12px"')}${fmt(s.weight)}</span>`
         : s && s.weight ? `<span class="muted small num" style="font-size:15px">${fmt(s.weight)}</span>` : '';
-      return `<div class="li"><div class="grow"><div class="t">${esc(ex ? ex.n : it.name)}</div><div class="s">${it.sets} × ${it.lo === it.hi ? it.lo : `${it.lo}–${it.hi}`} · RIR ${it.rir ?? 2}</div></div>${right}</div>`;
+      return `<div class="li"><div class="grow"><div class="t">${esc(ex ? ex.n : it.name)}</div><div class="s">${rxText(it)}</div></div>${right}</div>`;
     }).join('');
     const estMin = Math.round(day.items.reduce((a, it) => { const ex = getEx(it.exId); const rest = it.rest || (ex && ex.mech === 'ais' ? st.profile.restIso : st.profile.restComp); return a + it.sets * (rest + 40); }, 0) / 60);
     nextHtml = `<div class="card accent">
@@ -63,7 +63,7 @@ export function renderToday(_p, { go, rerender }) {
     const stag = ids.map((id) => ({ id, s: stagnation(st, id) })).filter((x) => x.s && !st.dismissed['stag_' + x.id + x.s.since]);
     if (stag.length >= 3) {
       alerts.push(`<div class="rec warn"><div class="t">${ic('battery').replace('<svg', '<svg style="width:16px;vertical-align:-3px;margin-right:6px"')}Considera una semana de descarga</div>
-        <p>${stag.length} ejercicios llevan varias sesiones sin mejorar. Cuando la fatiga se acumula, los expertos recomiendan una semana más ligera: mismo peso con la mitad de las series, o RIR 4–5.</p>${refChips(['bell2023deload'])}</div>`);
+        <p>${stag.length} ${(stag.length) === 1 ? 'ejercicio' : 'ejercicios'} llevan varias sesiones sin mejorar. Cuando la fatiga se acumula, los expertos recomiendan una semana más ligera: mismo peso con la mitad de las series, o RIR 4–5.</p>${refChips(['bell2023deload'])}</div>`);
     }
     stag.slice(0, 3).forEach(({ id, s }) => alerts.push(`<div class="rec warn"><div class="row"><div class="t grow">Estancado: ${esc(exName(id))}</div><button class="icon-btn" style="width:30px;height:30px" data-dismiss="stag_${id}${s.since}">${ic('x')}</button></div>
       <p>Sin mejorar tu 1RM estimado desde el ${fmtDate(s.since, { day: 'numeric', month: 'short' })}${s.declining ? ', y bajando' : ''}. Opciones con respaldo: 1) baja un 10 % y vuelve a progresar; 2) cambia el rango de reps (por ejemplo, de 6–8 a 10–12); 3) ajusta el volumen o el descanso (2–3 min en compuestos); 4) revisa sueño y proteína.</p>${refChips(['plotkin2022', 'singer2024', 'morton2018'])}</div>`));
@@ -76,7 +76,7 @@ export function renderToday(_p, { go, rerender }) {
   // Última sesión
   const last = [...st.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start)[0];
   const lastHtml = last ? `<div class="card tight tap" data-session="${last.id}"><div class="card-title">${ic('calendar')}<span class="grow">Última sesión</span><span class="small muted">${fmtDate(last.date)}</span></div>
-    <div class="row"><div class="grow"><div style="font-weight:700">${esc(last.dayName || 'Entrenamiento')}</div><div class="muted small">${last.entries.length} ejercicios · ${last.entries.reduce((a, e) => a + workSets(e).length, 0)} series${last.end ? ' · ' + fmtDur((last.end - last.start) / 1000) : ''}</div></div>${ic('chev', '').replace('<svg', '<svg style="width:18px;color:var(--muted)"')}</div></div>` : '';
+    <div class="row"><div class="grow"><div style="font-weight:700">${esc(last.dayName || 'Entrenamiento')}</div><div class="muted small">${last.entries.length} ${(last.entries.length) === 1 ? 'ejercicio' : 'ejercicios'} · ${last.entries.reduce((a, e) => a + workSets(e).length, 0)} ${(last.entries.reduce((a, e) => a + workSets(e).length, 0)) === 1 ? 'serie' : 'series'}${last.end ? ' · ' + fmtDur((last.end - last.start) / 1000) : ''}</div></div>${ic('chev', '').replace('<svg', '<svg style="width:18px;color:var(--muted)"')}</div></div>` : '';
 
   const tip = PRINCIPLES[(Math.floor(Date.now() / 86400000)) % PRINCIPLES.length];
 

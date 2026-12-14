@@ -18,6 +18,7 @@ export const workSets = (entry) => (entry ? entry.sets.filter((s) => !s.warm && 
 
 export function entryBest(entry) {
   let best = 0; let top = null;
+  if (entry && entry.timed) { for (const s of workSets(entry)) if (!top || s.r > top.r) top = s; return { e1rm: 0, top }; }
   for (const s of workSets(entry)) { const v = e1rm(s.w, s.r, s.rir); if (v > best || (!best && s.r > (top?.r || 0))) { best = v; top = s; } }
   return { e1rm: best, top };
 }
@@ -32,7 +33,7 @@ export function history(state, exId) {
       const ws = workSets(e);
       if (!ws.length) continue;
       const { e1rm: best, top } = entryBest(e);
-      out.push({ date: s.date, e1rm: best, topW: Math.max(...ws.map((x) => x.w || 0)), topR: Math.max(...ws.map((x) => x.r)), reps: ws.reduce((a, x) => a + x.r, 0), vol: ws.reduce((a, x) => a + (x.w || 0) * x.r, 0), sets: ws.length, top, entry: e, sessionId: s.id });
+      out.push({ date: s.date, e1rm: best, topW: Math.max(...ws.map((x) => x.w || 0)), topR: Math.max(...ws.map((x) => x.r)), reps: ws.reduce((a, x) => a + x.r, 0), vol: e.timed ? 0 : ws.reduce((a, x) => a + (x.w || 0) * x.r, 0), timed: !!e.timed, sets: ws.length, top, entry: e, sessionId: s.id });
     }
   }
   return out;
@@ -65,12 +66,31 @@ export function suggest(state, item, ex, inc) {
   if (!hist.length) {
     return {
       kind: 'first', weight: item.weight ?? null, reps: hi, sets: nSets,
-      text: item.weight ? `Primera vez: empieza con ${fmt(item.weight)} y busca ${lo}–${hi} reps quedando a ${rirT} RIR.`
+      text: item.timed ? `Primera vez: aguanta ${lo === hi ? lo : `${lo}–${hi}`} s por serie con buena técnica. Anota los segundos en la columna Seg.`
+        : item.scheme ? `Primera vez (pirámide ${item.scheme.join('-')}): elige un peso para cada serie que te deje a ${rirT}–${rirT + 1} reps del fallo; sube el peso a medida que bajan las reps.`
+        : item.weight ? `Primera vez: empieza con ${fmt(item.weight)} y busca ${lo}–${hi} reps quedando a ${rirT} RIR.`
         : `Primera vez: elige un peso con el que hagas unas ${hi} reps quedando a ${rirT}–${rirT + 1} repeticiones del fallo. Anótalo y la app ajusta desde ahí.`,
     };
   }
   const last = hist[hist.length - 1];
   const ws = workSets(last.entry);
+  const u = item.timed ? 's' : 'reps';
+  // Pirámide: cada serie tiene su objetivo de reps y su propio peso
+  if (item.scheme && item.scheme.length) {
+    const sc = item.scheme;
+    const weights = sc.map((_, i) => (ws[i] ? ws[i].w || 0 : (ws.length ? ws[ws.length - 1].w || 0 : 0)));
+    const ups = [];
+    const next = weights.map((w, i) => {
+      const s = ws[i];
+      if (s && s.r >= sc[i] && (s.rir == null || s.rir >= rirT - 1) && w > 0) { ups.push(i + 1); return round(w + (inc || 2.5), inc || 0.5); }
+      return w;
+    });
+    return {
+      kind: ups.length ? 'up' : 'keep', weights: next.map((w) => w || ''), targets: sc.slice(), sets: sc.length, weight: null,
+      text: ups.length ? `Pirámide: sube el peso en la${ups.length > 1 ? 's' : ''} serie${ups.length > 1 ? 's' : ''} ${ups.join(', ')} (cumpliste las reps). El resto, igual.`
+        : `Pirámide ${sc.join('-')}: mismos pesos que la última vez e intenta cumplir las reps de cada serie.`,
+    };
+  }
   const w = mostCommonWeight(ws);
   const atW = ws.filter((s) => (s.w || 0) === w);
   const allTop = atW.length >= Math.min(nSets, ws.length) && atW.every((s) => s.r >= hi);
@@ -78,6 +98,7 @@ export function suggest(state, item, ex, inc) {
   const bodyweight = !w;
 
   if (allTop && tooEasy) {
+    if (item.timed && bodyweight) return { kind: 'up', weight: '', reps: hi + 10, sets: nSets, text: `Aguantaste ${hi} s en todas las series. Sube a ${hi + 10} s o añade peso / una variante más difícil.` };
     if (bodyweight) return { kind: 'up', weight: 0, reps: hi, sets: nSets, text: `Completaste ${hi} reps en todas las series. Añade lastre (${fmt(inc || 2.5)} kg) o una variante más difícil.` };
     const pct = ex && ex.mech === 'comp' ? 0.025 : 0;
     const next = round(Math.max(w + (inc || 2.5), w * (1 + pct)), inc || 0.5);
@@ -91,6 +112,10 @@ export function suggest(state, item, ex, inc) {
     return { kind: 'down', weight: next, reps: hi, sets: nSets, prev: w, text: `Dos sesiones seguidas por debajo de ${lo} reps con ${fmt(w)}. Baja a ${fmt(next)} y vuelve a subir desde ahí.` };
   }
   const target = atW.map((s) => Math.min(hi, s.r + 1));
+  if (item.timed) {
+    const tt = atW.map((s) => Math.min(hi, s.r + 5));
+    return { kind: 'keep', weight: bodyweight ? '' : w, reps: tt[0] || lo, targets: tt, sets: nSets, text: `Mantén ${bodyweight ? 'la variante' : fmt(w)} e intenta sumar unos 5 s por serie (objetivo: ${hi} s en todas). La última vez: ${atW.map((s) => s.r).join(' · ')} s.` };
+  }
   return { kind: 'keep', weight: w, reps: target[0] || lo, targets: target, sets: nSets, text: `Mantén ${bodyweight ? 'la carga' : fmt(w)} e intenta sumar 1 rep por serie (objetivo: ${hi} reps en todas). La última vez: ${atW.map((s) => s.r).join(' · ')} reps.` };
 }
 
@@ -286,4 +311,16 @@ export function weekStreak(state, target) {
     if ((perWeek[k] || 0) >= target) { streak++; d.setDate(d.getDate() - 7); } else break;
   }
   return { streak, thisWeek: perWeek[cur] || 0, perWeek };
+}
+
+// Texto de la prescripción: "4 × 8–10", "4 × 12·10·8·6", "3 × 45 s", "3 × al fallo", con "por lado" si aplica.
+export function rxText(it, { rir = true } = {}) {
+  if (!it) return '';
+  const sets = it.sets || 3;
+  let reps;
+  if (it.scheme && it.scheme.length) reps = it.scheme.join('·');
+  else if (it.fail && it.rir === 0 && it.fromDefaults) reps = 'al fallo';
+  else reps = it.lo === it.hi ? `${it.lo}` : `${it.lo}–${it.hi}`;
+  if (it.timed && !it.scheme) reps += ' s';
+  return `${sets} × ${reps}${it.side ? ' por lado' : ''}${rir && !it.timed ? ` · RIR ${it.rir ?? 2}` : ''}`;
 }

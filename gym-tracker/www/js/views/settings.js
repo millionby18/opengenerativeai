@@ -27,7 +27,7 @@ export function renderSettings(_p, { go, rerender }) {
         <label class="btn block">${ic('upload')}Importar respaldo<input type="file" accept="application/json,.json,text/plain" data-import hidden></label></div>
       <div class="card col" style="gap:10px"><div class="card-title" style="margin:0">${ic('info')}Acerca de</div>
         <p class="small muted" style="margin:0">GymLog 1.0. Imágenes de ejercicios: Free Exercise DB (dominio público). Tipografías: Inter y Barlow Condensed (SIL Open Font License).</p>
-        <p class="small muted" style="margin:0">${st.sessions.length} sesiones · ${st.routines.length} rutinas · ${st.custom.length} ejercicios personalizados</p>
+        <p class="small muted" style="margin:0">${st.sessions.length} ${(st.sessions.length) === 1 ? 'sesión' : 'sesiones'} · ${st.routines.length} ${(st.routines.length) === 1 ? 'rutina' : 'rutinas'} · ${st.custom.length} ${(st.custom.length) === 1 ? 'ejercicio' : 'ejercicios'} personalizados</p>
         <button class="btn danger block" data-reset>${ic('trash')}Borrar todos los datos</button></div>
       <p class="disclaimer">La información de esta app se basa en evidencia científica y no reemplaza el consejo médico. Si tienes una lesión o una condición de salud, consulta a un profesional.</p>
     </main>`;

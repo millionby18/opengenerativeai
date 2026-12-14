@@ -1,7 +1,7 @@
 // Pantalla de entrenamiento: registro de series, sugerencias, temporizador y récords.
 import * as store from '../store.js';
 import { getEx, incFor } from '../library.js';
-import { suggest, history, records, e1rm, warmups, plates, fmt, workSets, round } from '../logic.js';
+import { suggest, history, records, e1rm, warmups, plates, fmt, workSets, round, rxText } from '../logic.js';
 import { defaultsFor } from '../parser.js';
 import { ic, esc, sheet, toast, confirmBox, tierBadge, fmtClock, fmtDur, $$ } from '../ui.js';
 import { vibrate, scheduleRestDone, cancelRestDone, ensureNotifPermission, unlockAudio, beep, isNative } from '../native.js';
@@ -11,7 +11,9 @@ import { showExercise, pickExercise } from './library.js';
 export function startWorkout(routine, dayIdx) {
   const st = store.get();
   const day = routine && dayIdx >= 0 ? routine.days[dayIdx] : null;
-  const entries = (day ? day.items : []).map((it, i) => buildEntry(st, it, i === 0));
+  const items = day ? day.items : [];
+  const firstComp = items.findIndex((it) => { const e = getEx(it.exId); return e && e.mech === 'comp' && !it.timed; });
+  const entries = items.map((it, i) => buildEntry(st, it, i === firstComp));
   store.update((s) => {
     s.draft = { id: store.uid(), routineId: routine ? routine.id : null, dayId: day ? day.id : null, dayIdx, dayName: day ? day.name : 'Entrenamiento libre', start: Date.now(), entries, notes: '' };
   }, { silent: true });
@@ -25,8 +27,13 @@ function buildEntry(st, it, first) {
   const w = sug && sug.weight != null ? sug.weight : (it.weight ?? '');
   const sets = [];
   if (first && ex && ex.mech === 'comp' && w) warmups(w, inc, ex.eq === 'barra' ? st.profile.barWeight : 0).forEach((x) => sets.push({ w: x.w, r: x.r, rir: null, warm: true, done: false }));
-  for (let i = 0; i < (it.sets || 3); i++) sets.push({ w, r: '', rir: it.rir ?? 2, warm: false, done: false, target: sug && sug.targets ? sug.targets[i] : (sug ? sug.reps : it.hi) });
-  return { exId: it.exId, name: it.name, item: { sets: it.sets, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest }, sets, note: '', sug: sug ? { kind: sug.kind, text: sug.text } : null };
+  const n = it.scheme && it.scheme.length ? it.scheme.length : (it.sets || 3);
+  for (let i = 0; i < n; i++) {
+    const wi = sug && sug.weights ? sug.weights[i] : w;
+    const target = it.scheme ? it.scheme[i] : sug && sug.targets ? sug.targets[i] ?? sug.reps : (sug ? sug.reps : it.hi);
+    sets.push({ w: wi ?? '', r: '', rir: it.rir ?? 2, warm: false, done: false, target });
+  }
+  return { exId: it.exId, name: it.name, item: { sets: n, lo: it.lo, hi: it.hi, rir: it.rir, rest: it.rest, timed: !!it.timed, scheme: it.scheme || null, side: !!it.side, group: it.group || null, fail: !!it.fail, fromDefaults: !!it.fromDefaults }, sets, note: it.note || '', sug: sug ? { kind: sug.kind, text: sug.text } : null };
 }
 
 // ── Temporizador de descanso ──
@@ -79,7 +86,7 @@ export function renderWorkout(_p, { go, back, rerender }) {
     const rows = en.sets.map((s, si) => {
       const idx = s.warm ? 'C' : ++wi;
       const prev = s.warm ? '' : (lastWork[wi - 1] ? `${fmt(lastWork[wi - 1].w)}×${lastWork[wi - 1].r}` : '–');
-      const isPr = s.done && !s.warm && rec && e1rm(+s.w, +s.r, s.rir) > rec.e1rm * 1.001;
+      const isPr = s.done && !s.warm && rec && !(en.item && en.item.timed) && e1rm(+s.w, +s.r, s.rir) > rec.e1rm * 1.001;
       return `<tr class="${s.done ? 'done' : ''}">
         <td class="idx ${s.warm ? 'warm' : ''}" data-setmenu="${ei}:${si}">${idx}</td>
         <td class="prev">${prev}${isPr ? '<br><span class="pr-badge">Récord</span>' : ''}</td>
@@ -88,20 +95,20 @@ export function renderWorkout(_p, { go, back, rerender }) {
         <td>${s.warm ? '<span class="tiny muted">calent.</span>' : `<select data-f="rir" data-i="${ei}:${si}">${[0, 1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${+s.rir === v ? 'selected' : ''}>${v === 5 ? '5+' : v}</option>`).join('')}</select>`}</td>
         <td><button class="check ${s.done ? 'on' : ''}" data-done="${ei}:${si}">${ic('check')}</button></td></tr>`;
     }).join('');
-    const rx = en.item && en.item.lo ? `${en.item.sets || en.sets.filter((s) => !s.warm).length} × ${en.item.lo === en.item.hi ? en.item.lo : `${en.item.lo}–${en.item.hi}`} · RIR ${en.item.rir ?? 2}` : '';
+    const rx = en.item && en.item.lo ? rxText({ ...en.item, sets: en.item.sets || en.sets.filter((s) => !s.warm).length }) : '';
     return `<section class="wk-ex ${allDone ? 'done' : ''}">
-      <div class="wk-head">${tierBadge(ex && ex.tier)}<div class="grow tap" data-info="${ei}"><h3>${esc(ex ? ex.n : en.name || 'Ejercicio')}</h3><div class="muted small">${rx}${rec ? ` · Récord ${fmt(rec.topW)} ${unit}` : ''}</div></div>
+      <div class="wk-head">${tierBadge(ex && ex.tier)}<div class="grow tap" data-info="${ei}"><h3>${esc(ex ? ex.n : en.name || 'Ejercicio')}</h3><div class="muted small">${en.item && en.item.group ? `<span class="ss-tag">Superserie ${en.item.group}</span> ` : ''}${rx}${rec && !(en.item && en.item.timed) ? ` · Récord ${fmt(rec.topW)} ${unit}` : ''}</div></div>
         <button class="icon-btn" data-exmenu="${ei}" aria-label="Opciones">${ic('dots')}</button></div>
       ${en.sug ? `<div class="wk-sug ${en.sug.kind}">${ic(en.sug.kind === 'up' ? 'up' : en.sug.kind === 'down' ? 'alert' : 'trend')}<span>${esc(en.sug.text)}</span></div>` : ''}
       ${!ex && en.name ? `<div class="wk-sug down">${ic('alert')}<span>No identifiqué "${esc(en.name)}". Toca ⋯ para elegir el ejercicio correcto y que la app pueda darte sugerencias.</span></div>` : ''}
-      <table class="sets"><thead><tr><th>#</th><th>Anterior</th><th>${unit}</th><th>Reps</th><th>RIR</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="sets"><thead><tr><th>#</th><th>Anterior</th><th>${unit}</th><th>${en.item && en.item.timed ? 'Seg' : 'Reps'}</th><th>RIR</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       ${en.note ? `<div class="small muted" style="padding:4px 14px">${ic('note').replace('<svg', '<svg style="width:13px;vertical-align:-2px"')} ${esc(en.note)}</div>` : ''}
       <div class="wk-foot"><button class="btn sm" data-addset="${ei}">${ic('plus')}Serie</button><button class="btn sm ghost" data-addwarm="${ei}">Calentamiento</button><button class="btn sm ghost" data-plates="${ei}">${ic('disc')}Discos</button></div>
     </section>`;
   }).join('');
 
   const html = `<header class="topbar"><button class="icon-btn" data-min aria-label="Minimizar">${ic('back')}</button>
-      <div class="grow"><h1 style="font-size:22px">${esc(d.dayName)}</h1><div class="sub"><span id="elapsed">${fmtClock(elapsed).replace(/^(\d+):/, (m, a) => a >= 60 ? `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}:` : m)}</span> · ${d.entries.reduce((a, e) => a + e.sets.filter((s) => s.done && !s.warm).length, 0)} series hechas</div></div>
+      <div class="grow"><h1 style="font-size:22px">${esc(d.dayName)}</h1><div class="sub"><span id="elapsed">${fmtClock(elapsed).replace(/^(\d+):/, (m, a) => a >= 60 ? `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}:` : m)}</span> · ${d.entries.reduce((a, e) => a + e.sets.filter((s) => s.done && !s.warm).length, 0)} ${(d.entries.reduce((a, e) => a + e.sets.filter((s) => s.done && !s.warm).length, 0)) === 1 ? 'serie' : 'series'} hechas</div></div>
       <button class="btn primary sm" data-finish>Terminar</button></header>
     <main class="page" style="padding-bottom:110px">
       ${cards || `<div class="empty">${ic('dumbbell')}<div>Añade ejercicios para empezar.</div></div>`}
@@ -149,8 +156,17 @@ export function renderWorkout(_p, { go, back, rerender }) {
           vibrate('light');
           const en = store.get().draft.entries[ei]; const ex = getEx(en.exId);
           if (!set.warm) {
-            const rest = en.item.rest || (ex && ex.mech === 'ais' ? store.get().profile.restIso : store.get().profile.restComp);
-            startTimer(rest);
+            // Superserie: sin descanso hasta terminar la ronda (el último ejercicio del grupo)
+            const all = store.get().draft.entries;
+            const g = en.item.group;
+            const partner = g ? all.find((o, k) => k > ei && o.item && o.item.group === g && o.sets.some((x) => !x.warm && !x.done)) : null;
+            if (partner) { const pe = getEx(partner.exId); toast(`Superserie: ahora ${pe ? pe.n : partner.name}, sin descanso`); stopTimer(); }
+            else {
+              const first = g ? all.find((o) => o.item && o.item.group === g) : en;
+              const fx = getEx(first.exId);
+              const rest = en.item.rest || (first.item && first.item.rest) || ((fx || ex) && (fx || ex).mech === 'ais' ? store.get().profile.restIso : store.get().profile.restComp);
+              startTimer(rest);
+            }
           }
         }
         rerender();
@@ -255,14 +271,14 @@ async function finish(go) {
   // Récords
   const prs = [];
   for (const e of done) {
-    if (!e.exId) continue;
+    if (!e.exId || (e.item && e.item.timed)) continue;
     const rec = records(history(st, e.exId));
     const best = Math.max(...e.sets.filter((s) => !s.warm).map((s) => e1rm(s.w, s.r, s.rir)), 0);
     if (rec && best > rec.e1rm * 1.001) prs.push({ id: e.exId, v: best });
   }
-  const session = { id: d.id, date: store.todayISO(new Date(d.start)), start: d.start, end: Date.now(), routineId: d.routineId, dayId: d.dayId, dayName: d.dayName, notes: d.notes, entries: done.map((e) => ({ exId: e.exId, name: e.name, sets: e.sets, note: e.note })) };
+  const session = { id: d.id, date: store.todayISO(new Date(d.start)), start: d.start, end: Date.now(), routineId: d.routineId, dayId: d.dayId, dayName: d.dayName, notes: d.notes, entries: done.map((e) => ({ exId: e.exId, name: e.name, sets: e.sets, note: e.note, ...(e.item && e.item.timed ? { timed: true } : {}) })) };
   const nSets = done.reduce((a, e) => a + e.sets.filter((s) => !s.warm).length, 0);
-  const vol = done.reduce((a, e) => a + e.sets.filter((s) => !s.warm).reduce((b, s) => b + s.w * s.r, 0), 0);
+  const vol = done.reduce((a, e) => a + (e.item && e.item.timed ? 0 : e.sets.filter((s) => !s.warm).reduce((b, s) => b + s.w * s.r, 0)), 0);
   stopTimer();
   store.update((s) => {
     s.sessions.push(session);

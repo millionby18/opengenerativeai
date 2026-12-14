@@ -224,3 +224,8 @@ details summary { cursor: pointer; list-style: none; } details summary::-webkit-
 .crash { padding: calc(env(safe-area-inset-top) + 32px) 20px 32px; display: flex; flex-direction: column; gap: 12px; }
 .crash h1 { font-family: var(--display); font-size: 30px; text-transform: uppercase; margin: 0; }
 .crash pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; color: var(--muted, #8b95a7); background: #0b1018; border: 1px solid #1a2230; border-radius: 10px; padding: 10px; user-select: text; -webkit-user-select: text; }
+
+/* Superseries, casillas */
+.ss-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-3, #8fb8ff); background: rgba(47,125,255,.14); border: 1px solid rgba(47,125,255,.35); border-radius: 6px; padding: 1px 6px; margin-right: 2px; vertical-align: 1px; }
+.chk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2, #c9d2e0); }
+.chk input { width: 18px; height: 18px; accent-color: var(--blue); }
